@@ -9,6 +9,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-08
+
 ### Fixed
 
 - A reconnect could be reported as `DISCONNECTED` sixty seconds after it
@@ -823,7 +825,8 @@ First public release.
   `EthWiFiFallback` (ESP).
 - API reference (`API.md`) and testing notes (`Testing.md`).
 
-[Unreleased]: https://github.com/soosp/NetworkManager/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/soosp/NetworkManager/compare/0.6.1...HEAD
+[0.6.1]: https://github.com/soosp/NetworkManager/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/soosp/NetworkManager/compare/0.5.3...0.6.0
 [0.5.3]: https://github.com/soosp/NetworkManager/compare/0.5.2...0.5.3
 [0.5.2]: https://github.com/soosp/NetworkManager/compare/0.5.1...0.5.2
