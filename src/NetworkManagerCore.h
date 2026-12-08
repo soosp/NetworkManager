@@ -265,7 +265,18 @@ public:
         // nothing has ever served. A working fallback keeps `connected >= 0`,
         // so the clock stays at 0 and DISCONNECTED never fires while any
         // interface is serving.
-        if (connected < 0 && !_disconnectReported && _disconnectGrace == 0) {
+        //
+        // The view can be one event old: the glue takes it before the lock, and
+        // a GOT_IP on the event task can land in between, run onConnected() and
+        // clear the clock — which this tick, still seeing nothing connected,
+        // would arm again. So a view with something connected disarms the
+        // clock every tick, and (3) escalates only on a view that agrees. A
+        // stale arm then lives one tick instead of becoming a DISCONNECTED
+        // sixty seconds into a working connection, after which no edge would
+        // ever come to take it back.
+        if (connected >= 0) {
+            _disconnectGrace = 0;
+        } else if (!_disconnectReported && _disconnectGrace == 0) {
             _disconnectGrace = now;
             if (_disconnectGrace == 0) _disconnectGrace = 1;  // 0 is the "off" sentinel
         }
@@ -301,6 +312,7 @@ public:
         // elapsed with nothing connected do we tell the app we are DISCONNECTED
         // and reset _lastServingIdx so the next connection is a cold CONNECTED.
         if (_reconnectTimeout > 0 &&
+            connected < 0 &&
             _disconnectGrace != 0 &&
             now - _disconnectGrace > _reconnectTimeout) {
             d.emit    = Event::DISCONNECTED;

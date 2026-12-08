@@ -9,6 +9,18 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- A reconnect could be reported as `DISCONNECTED` sixty seconds after it
+  succeeded, and stay that way. `update()` takes its view of the adapters
+  before the lock; a `GOT_IP` landing in between cleared the disconnect clock,
+  and the tick, still seeing nothing connected, armed it again. With the
+  adapter `CONNECTED` and no further state change to come, nothing took the
+  event back: the application kept the network down — no MQTT, no syslog —
+  while the interface worked and answered. The clock is now disarmed by any
+  view with an adapter connected, and the escalation requires a view that
+  agrees, so a stale arm lasts one tick
+
 ## [0.6.0] - 2026-11-02
 
 ### Added

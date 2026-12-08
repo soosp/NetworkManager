@@ -249,6 +249,21 @@ static std::vector<Scenario> scenarios(){
             if (W->state==State::CONNECTING){ W->setState(State::FAILED); m.onFailed(W); } }
     }, {Event::CONNECTED, Event::DISCONNECTED}});
 
+    // A GOT_IP that lands between the loop's snapshot and its tick() must not
+    // leave the clock armed: the adapter stays CONNECTED with no further
+    // edge, so a DISCONNECTED raised from it is never taken back.
+    S.push_back({"12 reconnect racing the loop's snapshot raises no DISCONNECTED", [](Glue& m){
+        auto* W=new FakeAdapter{}; W->name="WiFi";
+        m.a={W};
+        m.begin(); W->setState(State::CONNECTED); m.onConnected(W); settle(m,3);
+        W->setState(State::FAILED); m.onFailed(W);                     // link drops
+        for (int i=0;i<20 && W->state!=State::CONNECTING;i++){ advance(1000); m.tick(); }
+        auto stale = m.snapshot();                                     // loop: still CONNECTING
+        W->setState(State::CONNECTED); m.onConnected(W);               // event task: GOT_IP
+        m.applyEmit(m.core.tick(stale, millis()));                     // loop resumes, stale view
+        for (int i=0;i<120;i++){ advance(1000); m.tick(); }            // two minutes, connected
+    }, {Event::CONNECTED}});
+
     return S;
 }
 
