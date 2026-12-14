@@ -54,6 +54,8 @@ restore. Application code interacts only with `NetworkManager` after setup.
 - **NTP** — sync callback, configured vs. live-server accessors, runtime poll
   interval, and automatic DHCP option 42
 - **Runtime WiFi control** — `setTxPower()` / `getTxPower()` / `getRssi()`
+- **Band choice on a dual-band radio** — the profile's band (automatic,
+  2.4 GHz or 5 GHz) is applied before each connection on an ESP32-C5
 - **No heap, no `String`** — all state is fixed-size
 - **Compile-time tuning** — adapter count, timeouts, and buffer sizes via
   macros
@@ -277,6 +279,12 @@ int   r = wifiAdapter.getRssi();     // live RSSI, e.g. -63
 `setTxPower()` writes through to the profile (validated, lock-protected), so it
 survives reconnects; save the profile to persist it across reboots. See
 [API.md](API.md#wifi-adapters--tx-power--rssi).
+
+The band is a profile setting only (`WiFiProfile::setBand()`, NetworkProfile
+0.13.0). On a dual-band radio `ESP32WiFiAdapter::start()` applies it before it
+scans, so a change takes effect at the next connection; elsewhere it has
+nothing to act on. Held to one band, the radio also scans only that band — on a
+C5, seconds less before the association begins.
 
 ## Configuration
 

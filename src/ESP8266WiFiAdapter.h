@@ -251,7 +251,8 @@ public:
     int getRssi() const { return WiFi.RSSI(); }
 
     /**
-     * @brief Live link details: SSID, signal strength and the AP's BSSID.
+     * @brief Live link details: SSID, signal strength, the AP's BSSID and the
+     *        channel.
      *
      * Read from the radio, not from the profile: what the device is actually
      * associated with can differ from what was configured, and that difference
@@ -265,7 +266,11 @@ public:
         out.hasRssi = true;
         const uint8_t* b = WiFi.BSSID();
         if (b) { memcpy(out.bssid, b, sizeof(out.bssid)); out.hasBssid = true; }
-        return out.hasSsid || out.hasRssi || out.hasBssid;
+        // The channel says the band too (above 14 is 5 GHz), so a dual-band
+        // radio's choice shows without a field of its own.
+        const int ch = WiFi.channel();
+        if (ch > 0) { out.channel = (uint8_t)ch; out.hasChannel = true; }
+        return out.hasSsid || out.hasRssi || out.hasBssid || out.hasChannel;
     }
 
 private:

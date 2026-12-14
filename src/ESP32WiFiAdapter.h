@@ -19,12 +19,26 @@
 #include <atomic>
 #include <cmath>
 
+// The band setting arrived in NetworkProfile 0.13.0 (WiFiProfile::getBand(),
+// WIFI_PROFILE_HAS_5GHZ). Checked here, where it is used, so an older
+// NetworkProfile fails with a sentence rather than a missing member.
+#if !defined(NETWORK_PROFILE_VERSION) || NETWORK_PROFILE_VERSION < 1300
+#  error "ESP32WiFiAdapter needs NetworkProfile 0.13.0 or newer"
+#endif
+
 #if NTP_PROFILE_ENABLED
 #include <esp_sntp.h>
 #endif
 
 #ifndef ESP32_WIFI_ADAPTER_DHCP_TIMEOUT
-#define ESP32_WIFI_ADAPTER_DHCP_TIMEOUT 15000
+// Longer on a dual-band radio: start() scans every channel, and the 5 GHz half
+// of that scan is slow — passive on the DFS channels, a few hundred ms each —
+// adding several seconds before the association can even begin.
+#  if WIFI_PROFILE_HAS_5GHZ
+#    define ESP32_WIFI_ADAPTER_DHCP_TIMEOUT 20000
+#  else
+#    define ESP32_WIFI_ADAPTER_DHCP_TIMEOUT 15000
+#  endif
 #endif
 
 /**
@@ -37,12 +51,22 @@
  *   If no IP is obtained within ESP32_WIFI_ADAPTER_DHCP_TIMEOUT milliseconds
  *   after the link comes up, the adapter transitions to FAILED.
  *   Override ESP32_WIFI_ADAPTER_DHCP_TIMEOUT in platformio.ini or before
- *   including this header (default: 15000 ms).
+ *   including this header (default: 15000 ms, 20000 ms on a dual-band radio).
  *
  *   The window covers the scan as well as the association and the lease, and
  *   start() scans every channel (see there for why), which costs roughly
- *   1.5-2 s. The default leaves ample room; a build that shortens the timeout
- *   should keep that in mind.
+ *   1.5-2 s at 2.4 GHz and several seconds more where the radio also scans
+ *   5 GHz. The default leaves room for both; a build that shortens the timeout
+ *   should keep that in mind, and a profile held to one band (WiFiProfile::
+ *   setBand()) scans only that band.
+ *
+ * Band:
+ *   On a dual-band radio (WIFI_PROFILE_HAS_5GHZ, the ESP32-C5 so far) start()
+ *   applies the profile's band — automatic, 2.4 GHz only or 5 GHz only —
+ *   before it connects. A change takes effect at the next start(): the radio
+ *   cannot switch bands without dropping the link, so there is no runtime
+ *   setter to do it behind the caller's back. Elsewhere the setting has nothing
+ *   to act on and is not touched.
  *
  * MAC address:
  *   start() brings the station's address to the profile's
@@ -78,7 +102,7 @@ public:
     /**
      * @brief Starts the WiFi connection in STA mode.
      *
-     * Reads SSID, password, hostname and TX power from the profile, and
+     * Reads SSID, password, hostname, band and TX power from the profile, and
      * brings the station MAC to the profile's (see the class description).
      * Registers the internal event handler if not already registered.
      * Transitions to CONNECTING.
@@ -124,6 +148,10 @@ public:
         // over reliably can afford that far more easily than it can afford
         // associating with the wrong access point.
         WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+
+        // After mode(), which the core requires, and before begin(), so the
+        // scan above already covers only the chosen band.
+        _applyBand();
 
         // After mode(), which starts the driver (and on a P4 the co-processor
         // link), and before begin(), so the association and the DHCP request
@@ -211,7 +239,8 @@ public:
     int getRssi() const { return WiFi.RSSI(); }
 
     /**
-     * @brief Live link details: SSID, signal strength and the AP's BSSID.
+     * @brief Live link details: SSID, signal strength, the AP's BSSID and the
+     *        channel.
      *
      * Read from the radio, not from the profile: what the device is actually
      * associated with can differ from what was configured, and that difference
@@ -225,7 +254,11 @@ public:
         out.hasRssi = true;
         const uint8_t* b = WiFi.BSSID();
         if (b) { memcpy(out.bssid, b, sizeof(out.bssid)); out.hasBssid = true; }
-        return out.hasSsid || out.hasRssi || out.hasBssid;
+        // The channel says the band too (above 14 is 5 GHz), so a dual-band
+        // radio's choice shows without a field of its own.
+        const int ch = WiFi.channel();
+        if (ch > 0) { out.channel = (uint8_t)ch; out.hasChannel = true; }
+        return out.hasSsid || out.hasRssi || out.hasBssid || out.hasChannel;
     }
 
 private:
@@ -271,6 +304,32 @@ private:
             return false;
         }
         return true;
+    }
+
+    /**
+     * @brief Applies the profile's band to a dual-band radio.
+     *
+     * Every time, AUTO included: nothing guarantees the driver forgets its
+     * band mode between stop() and start(), and a profile changed back to
+     * automatic must not inherit the last restriction. WiFi.setBandMode() returns at
+     * once when nothing changes. No-op on a 2.4 GHz-only radio.
+     *
+     * Nested rather than joined with &&: ESP_IDF_VERSION_VAL is a
+     * function-like macro, and a build where it is undefined would fail on
+     * the joined condition even with the first operand false.
+     */
+    void _applyBand() {
+#if WIFI_PROFILE_HAS_5GHZ
+#  if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 4, 2)
+        wifi_band_mode_t mode = WIFI_BAND_MODE_AUTO;
+        switch (_wifiProfile.getBand()) {
+            case WiFiProfile::WiFiBand::GHZ_2_4: mode = WIFI_BAND_MODE_2G_ONLY; break;
+            case WiFiProfile::WiFiBand::GHZ_5:   mode = WIFI_BAND_MODE_5G_ONLY; break;
+            case WiFiProfile::WiFiBand::AUTO:    break;
+        }
+        if (!WiFi.setBandMode(mode)) log_e("band mode %d not applied", (int)mode);
+#  endif
+#endif
     }
 
     /** @brief Applies the profile's TX power to the radio (no-op when NaN). */

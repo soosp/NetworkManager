@@ -1039,9 +1039,9 @@ public:
     static constexpr size_t STATUS_JSON_LEN =
         // 200 for the fixed fields, 27 for ,"mac":"AA:BB:CC:DD:EE:FF"
         227
-        // ,"link":{"ssid":"<escaped>","rssi":-100,"bssid":"XX:..:XX"}
+        // ,"link":{"ssid":"<escaped>","rssi":-100,"bssid":"XX:..:XX","channel":165}
         // Worst case: every SSID byte escaped as \uXXXX (6 chars each).
-        + (LinkInfo::MAX_SSID_SIZE * 6 + 64)
+        + (LinkInfo::MAX_SSID_SIZE * 6 + 80)
 #if NTP_PROFILE_ENABLED
         + NtpProfile::SERVER_COUNT * (Host::MAX_FQDN_LEN + 48)
 #endif
@@ -1165,6 +1165,13 @@ public:
                                 firstLink ? "" : ",",
                                 li.bssid[0], li.bssid[1], li.bssid[2],
                                 li.bssid[3], li.bssid[4], li.bssid[5]), sizeof(buf));
+                ok = ok && _jsonCat(out, buf, len);
+                firstLink = false;
+            }
+            if (li.hasChannel) {
+                ok = ok && json_fitted(snprintf_P(buf, sizeof(buf),
+                                PSTR("%s\"channel\":%u"), firstLink ? "" : ",",
+                                (unsigned)li.channel), sizeof(buf));
                 ok = ok && _jsonCat(out, buf, len);
             }
             ok = ok && _jsonCat_P(out, PSTR("}"), len);

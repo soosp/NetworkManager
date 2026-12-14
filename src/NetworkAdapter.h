@@ -53,9 +53,11 @@ struct LinkInfo {
     char    ssid[MAX_SSID_SIZE] = {};                  ///< Associated network name.
     int8_t  rssi     = 0;                              ///< Signal strength, dBm.
     uint8_t bssid[6] = {};                             ///< Access point MAC.
+    uint8_t channel  = 0;                              ///< 1-14: 2.4 GHz, above: 5 GHz.
     bool    hasSsid  = false;
     bool    hasRssi  = false;
     bool    hasBssid = false;
+    bool    hasChannel = false;
 };
 
 /**

@@ -55,7 +55,7 @@ Adapter-specific macros (define before including the adapter header):
 
 |Macro|Default|Applies to|
 |--|--:|--|
-|`ESP32_WIFI_ADAPTER_DHCP_TIMEOUT`|`15000`|ESP32 WiFi|
+|`ESP32_WIFI_ADAPTER_DHCP_TIMEOUT`|`15000` (`20000` on a dual-band radio)|ESP32 WiFi; covers the scan, which on a dual-band radio includes the slow 5 GHz half|
 |`ESP8266_WIFI_ADAPTER_DHCP_TIMEOUT`|`15000`|ESP8266 WiFi|
 |`ESP8266_WIFI_ADAPTER_SLEEP`|`WIFI_NONE_SLEEP`|ESP8266 WiFi: radio sleep while connected; `WIFI_MODEM_SLEEP` or `WIFI_LIGHT_SLEEP` for a battery-powered device|
 |`ESP8266_ETH_ADAPTER_DHCP_TIMEOUT`|`15000`|ESP8266 Ethernet|
@@ -239,6 +239,14 @@ resolved/numeric ip). A DHCP-provided server shows an empty name.
 {"interface":"eth","connected":true,"ip":"172.20.11.78","mask":"255.255.0.0",
  "gw":"172.20.0.1","dns":["172.20.0.121","172.20.0.122"],
  "ntp":{"synced":true,"servers":[{"name":"pool.ntp.org","ip":"162.159.200.1"}]}}
+```
+
+When the active interface has link details, a `link` object follows `dns`, each
+field present only when known: `ssid`, `rssi` (dBm), `bssid` and `channel`. A
+channel above 14 is on 5 GHz.
+
+```json
+"link":{"ssid":"home","rssi":-58,"bssid":"AA:BB:CC:DD:EE:FF","channel":36}
 ```
 
 Constants: `STATUS_JSON_LEN` (max length excl. NUL) and `STATUS_JSON_SIZE`
@@ -607,6 +615,20 @@ Current RSSI in dBm from `WiFi.RSSI()`. Only meaningful while connected.
 wifiAdapter.setTxPower(8.5f);
 int rssi = wifiAdapter.getRssi();   // e.g. -63
 ```
+
+### WiFi adapters — band
+
+`ESP32WiFiAdapter::start()` applies the profile's band
+(`WiFiProfile::getBand()`) on a dual-band radio (`WIFI_PROFILE_HAS_5GHZ`, the
+ESP32-C5 so far): `AUTO` scans and joins on either band, `GHZ_2_4` and `GHZ_5`
+hold the radio to one. It is applied on every start, `AUTO` included, so a
+profile changed back to automatic never inherits the driver's last band mode. There is no
+runtime setter: the radio cannot change band without dropping the link, so a
+change waits for the next `start()` — or call `stop()` and let the manager
+start it again. On a 2.4 GHz-only radio, and on ESP8266, nothing is applied.
+
+The band the link is actually on shows in `getLinkInfo()` and the status
+document as the channel: above 14 is 5 GHz.
 
 ### Ethernet adapters
 

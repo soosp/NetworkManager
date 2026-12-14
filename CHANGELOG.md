@@ -9,6 +9,27 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- ESP32: the WiFi adapter applies the profile's band on a dual-band radio (the
+  ESP32-C5) before it connects — automatic, 2.4 GHz only or 5 GHz only, from
+  `WiFiProfile::getBand()`. Applied on every `start()`, automatic included, so
+  a profile changed back never inherits the driver's last band mode; a change
+  takes effect at the next connection. Held to one band, the scan
+  covers only that band
+- Both WiFi adapters report the channel in `LinkInfo` (`channel`,
+  `hasChannel`), and `statusToJson()` carries it in the `link` object. Above 14
+  it is a 5 GHz channel, so the band a dual-band radio chose shows too
+
+### Changed
+
+- ESP32: `ESP32_WIFI_ADAPTER_DHCP_TIMEOUT` defaults to 20 s on a dual-band
+  radio (15 s elsewhere, as before). The window covers the all-channel scan,
+  and on 5 GHz that scan is passive on the DFS channels — several seconds more
+  before the association can begin
+- Requires NetworkProfile 0.13.0 (the band setting); `ESP32WiFiAdapter.h`
+  says so at compile time against an older one
+
 ## [0.6.1] - 2026-11-08
 
 ### Fixed
