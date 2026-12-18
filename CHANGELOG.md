@@ -9,6 +9,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-18
+
 ### Changed
 
 - Accepts NetworkProfile 0.14 as well as 0.13 (`>=0.13.0,<0.15.0`). 0.14.0
@@ -855,7 +857,8 @@ First public release.
   `EthWiFiFallback` (ESP).
 - API reference (`API.md`) and testing notes (`Testing.md`).
 
-[Unreleased]: https://github.com/soosp/NetworkManager/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/soosp/NetworkManager/compare/0.7.1...HEAD
+[0.7.1]: https://github.com/soosp/NetworkManager/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/soosp/NetworkManager/compare/0.6.1...0.7.0
 [0.6.1]: https://github.com/soosp/NetworkManager/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/soosp/NetworkManager/compare/0.5.3...0.6.0
