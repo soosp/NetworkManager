@@ -9,6 +9,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- Accepts NetworkProfile 0.14 as well as 0.13 (`>=0.13.0,<0.15.0`). 0.14.0
+  adds a build flag for the syslog profile's default severity and changes
+  nothing this library uses; with the dependency at `^0.13.0` a project could
+  not move to it
+
 ## [0.7.0] - 2026-12-14
 
 ### Added
